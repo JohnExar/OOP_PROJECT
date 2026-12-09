@@ -13,7 +13,7 @@ protected:
 public:
     WorldObject(const string& id, char glyph, position pos)
         : id(id), glyph(glyph), pos(pos) {}
-    string get_id() const { 
+    string get_id() const {
         return id;
     }
     char get_glyph() const {
