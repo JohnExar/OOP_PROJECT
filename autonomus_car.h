@@ -1,5 +1,9 @@
+#pragma once
 #include <iostream>
 #include <vector>
+#include <ctime>
+#include <cstdlib>
+
 using namespace std;
 
 typedef pair<int, int> position;
@@ -14,6 +18,7 @@ protected:
 public:
     WorldObject(const string& id, char glyph, position pos)
         : id(id), glyph(glyph), pos(pos) {}
+    virtual ~WorldObject() = default;
     string get_id() const {
         return id;
     }
@@ -61,7 +66,15 @@ private:
     int tick;
 public:
     TrafficLight(const string &id, position pos, const string &state = "RED")
-        : StaticObject(id, 'L', pos), state(state), tick(0) {}
+        : StaticObject(id, 'L', pos), state(state), tick(0) {
+        if (state == "GREEN") {
+            glyph ='G';
+        }else if (state == "RED") {
+            glyph = 'R';
+        }else {
+            glyph = 'Y';
+        }
+    }
     string get_state() const {
         return state;
     }
@@ -165,6 +178,21 @@ public:
                 cout << c;
             }
             cout << endl;
+        }
+    }
+    bool isInside(position p) {
+        return p.X >= 0 && p.Y >= 0 && p.X < dimX && p.Y < dimY;
+    }
+    void update() {
+        for (int i = 0; i < (int)object.size();){
+            object[i]->update();
+            position pos = object[i]->get_pos();
+            if (!isInside(pos)){
+                delete object[i];
+                object.erase(object.begin() + i);
+            }else{
+                i++;
+            }
         }
     }
 };

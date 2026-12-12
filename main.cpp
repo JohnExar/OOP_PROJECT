@@ -1,8 +1,7 @@
 #include <iostream>
 #include <vector>
-
+#include "autonomus_car.h"
 using namespace std;
-typedef pair<int, int> position;
 
 void printHelp() {
     cout << "Self-Driving Car Simulation" << endl;
@@ -109,6 +108,28 @@ int main(int argc, char*argv[]){
         cout << "(" << target.first << "," << target.second << ") ";
     }
     cout << endl;
-
+    vector<WorldObject*> objects;
+    for (int i = 1; i <= numMovingCars; ++i) {
+        objects.push_back(new MovingCar("CAR:" + to_string(i), {0, 0}, 2, {0, 0}));
+    }
+    for (int i = 1; i <= numMovingBikes; ++i) {
+        objects.push_back(new MovingBike("BIKE:" + to_string(i), {0, 0}, 1, {0, 0}));
+    }
+    for (int i = 1; i <= numParkedCars; ++i) {
+        objects.push_back(new ParkedCar("PARKED:" + to_string(i), {0, 0}));
+    }
+    for (int i = 1; i <= numStopSigns; ++i) {
+        objects.push_back(new TrafficSign("SIGN:" + to_string(i), {0, 0}, "STOP"));
+    }
+    string lightStates[3] = {"RED", "GREEN", "YELLOW"};
+    for (int i = 1; i <= numTrafficLights; ++i) {
+        objects.push_back(new TrafficLight("LIGHT:" + to_string(i), {0, 0}, lightStates[rand() % 3]));
+    }
+    GridWorld world(objects, dimX, dimY);
+    for (int tick = 1; tick <= simulationTicks; ++tick) {
+        cout << "\n=== Tick " << tick << " ===" << endl;
+        world.update();
+        world.visualization();
+    }
     return 0;
 }
