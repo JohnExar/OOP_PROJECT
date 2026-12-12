@@ -1,4 +1,5 @@
 #include <iostream>
+#include <vector>
 using namespace std;
 
 typedef pair<int, int> position;
@@ -21,6 +22,9 @@ public:
     }
     position get_pos() const {
         return pos;
+    }
+    void set_pos(int x, int y) {
+        pos.X = x, pos.Y = y;
     }
     virtual void update() = 0;
 };
@@ -82,6 +86,9 @@ public:
     position get_dir() const {
         return dir;
     }
+    void set_dir(int x, int y) {
+        dir.X = x, dir.Y = y;
+    }
 };
 
 class MovingCar : public MovingObject {
@@ -99,5 +106,65 @@ public:
         : MovingObject(id, 'B', pos, vel, dir) {}
     void update() override {
         pos.X += dir.X*speed, pos.Y += dir.Y*speed;
+    }
+};
+
+class GridWorld {
+private:
+    int dimX, dimY;
+    vector<WorldObject*> object;
+    int getPriority(char g) const {
+        switch (g) {
+            case '@': return 9;
+            case 'R': return 8;
+            case 'Y': return 7;
+            case 'S': return 6;
+            case 'B': return 5;
+            case 'C': return 4;
+            case 'G': return 3;
+            case 'P': return 2;
+            case '?': return 1;
+            default:  return 0;
+        }
+    }
+public:
+    GridWorld(const vector<WorldObject*>& object, int dimX = 40, int dimY = 40) : dimX(dimX), dimY(dimY), object(object) {
+        cout << "Created World" << endl;
+        for(int i = 0; i < object.size(); i++) {
+            int x = rand()%dimX, y = rand()%dimY;
+            int dx[4] = {1, 0, -1, 0}, dy[4] = {0, 1, 0, -1};
+            int pos = rand()%4;
+            int dir_x = dx[pos], dir_y = dy[pos];
+            object[i]->set_pos(x, y);
+
+            if (MovingObject* mov = dynamic_cast<MovingObject*>(object[i])) {
+                mov->set_dir(dir_x, dir_y);
+            }
+        }
+    }
+    ~GridWorld() {
+        for(int i = 0; i < object.size(); i++)
+            delete object[i];
+        cout << "Destroyed World" << endl;
+    }
+    void visualization() {
+        for(int j = dimY-1; j >= 0; j--) {
+            for(int i = 0; i < dimX; i++) {
+                position p = {i, j};
+                char c = ' ';
+                int best = 0;
+                for(int k = 0; k < object.size(); k++) {
+                    position pos = object[k]->get_pos();
+                    char ch = object[k]->get_glyph();
+                    int pr = getPriority(ch);
+                    if(p == pos) {
+                        if(best < pr)
+                            best = pr, c = ch;
+                    }
+                }
+                cout << c;
+            }
+            cout << endl;
+        }
     }
 };
