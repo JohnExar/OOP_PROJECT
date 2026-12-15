@@ -125,18 +125,20 @@ int main(int argc, char*argv[]){
     for (int i = 1; i <= numTrafficLights; ++i) {
         objects.push_back(new TrafficLight("LIGHT:" + to_string(i), {0, 0}, lightStates[rand() % 3]));
     }
-    SelfDrivingCar car("SDC:1", {rand() % dimX, rand() % dimY}, {1, 0});
+
+    SelfDrivingCar car("SDC:1", {rand() % dimX, rand() % dimY}, gpsTargets);
     GridWorld world(objects, dimX, dimY, &car);
+    world.visualization_full();
     for (int tick = 1; tick <= simulationTicks; ++tick) {
         cout << "\n=== Tick " << tick << " ===" << endl;
         world.update();
-        car.accelerate();
-        car.executeMovement();
+        car.update();
         if (!world.isInside(car.get_pos())) {
             cout << "Self-driving car moved out of bounds! Ending simulation." << endl;
             break;
         }
-        world.visualization_full();
+        world.visualization_pov(4, "centered");
     }
+    world.visualization_full();
     return 0;
 }

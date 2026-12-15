@@ -3,6 +3,7 @@
 #include <vector>
 #include <ctime>
 #include <cstdlib>
+#include <cmath>
 
 using namespace std;
 
@@ -128,15 +129,57 @@ enum SpeedState {
     FULL_SPEED = 2
 };
 
+class NavigationSystem {
+private:
+    vector<position> targets;
+    int current_id;
+public:
+    NavigationSystem(const vector<position> &targets, int current_id = 0) : targets(targets), current_id(current_id){
+        cout << "[+NAV: < id > ] Hello , I 'll be your GPS today" << endl;
+    }
+    ~NavigationSystem() {
+        cout << "[-NAV: < id > ] You've arrived! Shutting down ..." << endl;
+    }
+    pair<position, int> makeDecision(position pos, position dir, SpeedState st) {
+        pair<position, int> ans;
+        ans = {dir, 0};
+        if(pos == targets[current_id])
+            current_id++;
+        if(current_id >= targets.size()) {
+            if(st != STOPPED) ans.Y = -1;
+            return ans;
+        }
+        int dx = targets[current_id].X-pos.X, dy = targets[current_id].Y-pos.Y;
+        int dist = abs(dx)+abs(dy);
+        position direction;
+        if(dx > 0) direction = {1, 0};
+        else if(dx < 0) direction = {-1, 0};
+        else if(dy > 0) direction = {0, 1};
+        else if(dy < 0) direction = {0, -1};
+        ans.X = direction;
+        if(dist > 5) {
+            if(st != FULL_SPEED) ans.Y = 1;
+        }
+        else {
+            if(st == STOPPED) ans.Y = 1;
+            else if(st == FULL_SPEED) ans.Y = -1;
+        }
+        return ans;
+    }
+};
+
 class SelfDrivingCar : public MovingObject {
 private:
     SpeedState speedState;
+    NavigationSystem nav;
+    pair<position, int> decision;
 public:
-    SelfDrivingCar(const string& id, position pos, position dir = {1 , 0})
-        : MovingObject(id, '@', pos, STOPPED, dir), speedState(STOPPED){}
-        SpeedState get_speed_state() const{
-            return speedState;
-        }
+    SelfDrivingCar(const string &id, position pos, const vector<position> &targets, position dir = {1, 0})
+        : MovingObject(id, '@', pos, STOPPED, dir), nav(targets), decision({dir, 0}), speedState(STOPPED) {}
+
+    SpeedState get_speed_state() const{
+        return speedState;
+    }
 
     void accelerate() {
         if (speedState == STOPPED){
@@ -157,11 +200,25 @@ public:
     void turn(position newDir) {
         dir = newDir;
     }
+    void collectSensors() {
+
+    }
+    void syncNavigationSystem() {
+        decision = nav.makeDecision(pos, dir, speedState);
+    }
     void executeMovement() {
+        if(decision.X != dir)
+            turn(decision.X);
+        if(decision.Y > 0)
+            accelerate();
+        else if(decision.Y < 0)
+            decelerate();
         pos.X += dir.X * speed;
         pos.Y += dir.Y * speed;
     }
     void update() override {
+        collectSensors();
+        syncNavigationSystem();
         executeMovement();
     }
 };
