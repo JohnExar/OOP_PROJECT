@@ -122,10 +122,55 @@ public:
     }
 };
 
+enum SpeedState {
+    STOPPED = 0,
+    HALF_SPEED = 1,
+    FULL_SPEED = 2
+};
+
+class SelfDrivingCar : public MovingObject {
+private:
+    SpeedState speedState;
+public:
+    SelfDrivingCar(const string& id, position pos, position dir = {1 , 0})
+        : MovingObject(id, '@', pos, STOPPED, dir), speedState(STOPPED){}
+        SpeedState get_speed_state() const{
+            return speedState;
+        }
+
+    void accelerate() {
+        if (speedState == STOPPED){
+            speedState = HALF_SPEED;
+        } else if (speedState == HALF_SPEED){
+            speedState = FULL_SPEED;
+        }
+        speed = speedState;
+    }
+    void decelerate() {
+        if (speedState == FULL_SPEED) {
+            speedState = HALF_SPEED;
+        }else if (speedState == HALF_SPEED){
+            speedState = STOPPED;
+        }
+        speed = speedState;
+    }
+    void turn(position newDir) {
+        dir = newDir;
+    }
+    void executeMovement() {
+        pos.X += dir.X * speed;
+        pos.Y += dir.Y * speed;
+    }
+    void update() override {
+        executeMovement();
+    }
+};
+
 class GridWorld {
 private:
     int dimX, dimY;
     vector<WorldObject*> object;
+    SelfDrivingCar* car;
     int getPriority(char g) const {
         switch (g) {
             case '@': return 9;
@@ -141,7 +186,8 @@ private:
         }
     }
 public:
-    GridWorld(const vector<WorldObject*>& object, int dimX = 40, int dimY = 40) : dimX(dimX), dimY(dimY), object(object) {
+    GridWorld(const vector<WorldObject*>& object, int dimX = 40, int dimY = 40, SelfDrivingCar* car = nullptr)
+    : dimX(dimX), dimY(dimY), object(object), car(car) {
         cout << "Created World" << endl;
         for(int i = 0; i < object.size(); i++) {
             int x = rand()%dimX, y = rand()%dimY;
@@ -160,24 +206,57 @@ public:
             delete object[i];
         cout << "Destroyed World" << endl;
     }
-    void visualization() {
+
+    char print(position p) {
+        if(car != NULL && car->get_pos() == p) return car->get_glyph();
+        char c = ' ';
+        int best = 0;
+        for(int k = 0; k < object.size(); k++) {
+            position pos = object[k]->get_pos();
+            char ch = object[k]->get_glyph();
+            int pr = getPriority(ch);
+            if(p == pos) {
+                if(best < pr)
+                    best = pr, c = ch;
+            }
+        }
+        return c;
+    }
+    void visualization_full() {
         for(int j = dimY-1; j >= 0; j--) {
             for(int i = 0; i < dimX; i++) {
                 position p = {i, j};
-                char c = ' ';
-                int best = 0;
-                for(int k = 0; k < object.size(); k++) {
-                    position pos = object[k]->get_pos();
-                    char ch = object[k]->get_glyph();
-                    int pr = getPriority(ch);
-                    if(p == pos) {
-                        if(best < pr)
-                            best = pr, c = ch;
-                    }
-                }
-                cout << c;
+                cout << print(p);
             }
             cout << endl;
+        }
+    }
+    void visualization_pov(int radius, const string& mode) {
+        position car_pos = car->get_pos();
+        position car_dir = car->get_dir();
+        if(mode == "centered") {
+            for(int j = car_pos.Y+radius; j >= car_pos.Y-radius; j--) {
+                for(int i = car_pos.X-radius; i <= car_pos.X+radius; i++) {
+                    position p = {i, j};
+                    if(isInside(p))
+                        cout << print(p);
+                    else
+                        cout << 'X';
+                }
+                cout << endl;
+            }
+        } else if(mode == "front") {
+            position right = {car_dir.Y, -car_dir.X};
+            for(int i = radius; i >= 0; i--) {
+                for(int j = -radius; j <= radius; j++) {
+                    position p = {car_pos.X+i * car_dir.X + j * right.X, car_pos.Y+i * car_dir.Y + j * right.Y};
+                    if(isInside(p))
+                        cout << print(p);
+                    else
+                        cout << 'X';
+                }
+                cout << endl;
+            }
         }
     }
     bool isInside(position p) {
