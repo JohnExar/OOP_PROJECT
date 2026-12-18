@@ -128,6 +128,35 @@ enum SpeedState {
     HALF_SPEED = 1,
     FULL_SPEED = 2
 };
+struct Sensorreading{
+    int distance = -1;
+    position pos = {-1, -1};
+    string type = "N/A";
+    string objectId = "N/A";
+    int speed = -1;
+    position dir = {-1, -1};
+    string signText = "N/A";
+    string trafficLight = "N/A";
+    double confidence = 0.0;
+};
+
+class Sensor {
+protected:
+    string id;
+    int range;
+    double distAccuracy;
+    double typeAccuracy;
+public:
+    Sensor(const string& id, int range, double distAccuracy, double typeAccuracy)
+        :id(id), range(range), distAccuracy(distAccuracy), typeAccuracy(typeAccuracy){}
+    virtual ~Sensor(){
+        cout << "[−SENSOR: < id > ] Sensor destroyed − No further data from me!" << endl;
+    }
+    string get_id() const {return id;}
+    int get_range() const {return range;}
+    double distAccuracy() const {return distAccuracy;}
+    double typeAccuracy() const {return typeAccuracy;}
+};
 
 class NavigationSystem {
 private:
