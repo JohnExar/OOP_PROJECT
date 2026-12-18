@@ -143,7 +143,7 @@ public:
     pair<position, int> makeDecision(position pos, position dir, SpeedState st) {
         pair<position, int> ans;
         ans = {dir, 0};
-        if(pos == targets[current_id])
+        if(current_id < targets.size() && pos == targets[current_id])
             current_id++;
         if(current_id >= targets.size()) {
             if(st != STOPPED) ans.Y = -1;
