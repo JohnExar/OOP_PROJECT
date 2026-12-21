@@ -160,19 +160,33 @@ protected:
         r.distance = dist;
         r.type = objectType(obj);
         r.objectId = obj->get_id();
+        r.confidence = confidence(dist, r.type);
         return r;
+    }
+    double confidence(int dist, const string& type) {
+        double ratio = static_cast<double>(dist) / range;
+        double dist_fact = 1.0 - (ratio * ratio);
+        if (dist_fact < 0.0) dist_fact = 0.0;
+        double base_acc = (distAccuracy+typeAccuracy)/2;
+        double cat_fact = getCategoryFactor(type);
+        double noise = ((rand()%101)/1000.0) - 0.05;
+        double conf = dist_fact*base_acc*cat_fact+noise;
+        if(conf > 1.0) return 1.0;
+        if(conf < 0.0) return 0.0;
+        return conf;
     }
 public:
     Sensor(const string& id, int range, double distAccuracy, double typeAccuracy)
         :id(id), range(range), distAccuracy(distAccuracy), typeAccuracy(typeAccuracy){}
     virtual ~Sensor(){
-        cout << "[−SENSOR: < id > ] Sensor destroyed − No further data from me!" << endl;
+        cout << "[−SENSOR: " << id << " ] Sensor destroyed − No further data from me!" << endl;
     }
     string get_id() const {return id;}
     int get_range() const {return range;}
-    double distAccuracy() const {return distAccuracy;}
-    double typeAccuracy() const {return typeAccuracy;}
+    double get_distAccuracy() const {return distAccuracy;}
+    double get_typeAccuracy() const {return typeAccuracy;}
     virtual vector<SensorReading> sense(const vector<WorldObject*>& obj, position carPos, position carDir) = 0;
+    virtual double getCategoryFactor(const string &type) const = 0;
 };
 
 
@@ -180,6 +194,11 @@ class LidarSensor : public Sensor {
 public:
     LidarSensor(const string& id) : Sensor(id, 9, 0.99, 0.95) {
         cout << "[+LIDAR: " << id << "] Lidar sensor ready - Sensing with pew pews!" << endl;
+    }
+    double getCategoryFactor(const string& type) const override {
+        if(type == "CAR" || type == "PARKED") return 0.99;
+        if(type == "BIKE") return 0.95;
+        return 0.87;
     }
     vector<SensorReading> sense(const vector<WorldObject*>& obj, position carPos, position carDir) override {
         vector<SensorReading> ans;
@@ -200,6 +219,11 @@ class RadarSensor : public Sensor {
 public:
     RadarSensor(const string& id) : Sensor(id, 12, 0.95, 0.95) {
         cout << "[+RADAR: " << id << "] Radar sensor ready - I'm a Radio star!" << endl;
+    }
+    double getCategoryFactor(const string& type) const override {
+        if(type == "CAR") return 0.99;
+        if(type == "BIKE") return 0.87;
+        return 0.75;
     }
     vector<SensorReading> sense(const vector<WorldObject*>& obj, position carPos, position carDir) override {
         vector<SensorReading> ans;
@@ -228,6 +252,12 @@ public:
     cout << "[+" << id << "] Camera sensor ready - Say cheese!" << endl;
     }
     ~CameraSensor() override = default;
+    double getCategoryFactor(const string& type) const override {
+        if(type == "LIGHT" || type == "SIGN") return 0.99;
+        if(type == "CAR" || type == "PARKED") return 0.95;
+        if(type == "BIKE") return 0.87;
+        return 0.75;
+    }
     vector<SensorReading> sense(const vector<WorldObject*> &objects, position carPos, position carDir) override
     {
         vector<SensorReading> readings;
@@ -239,10 +269,7 @@ public:
             int sideways = abs(dx * carDir.Y - dy * carDir.X);
             if (forward >= 1 && forward <= range && sideways <= 3) {
                 int dist = abs(dx) + abs(dy);
-                SensorReading r;
-                r.objectId = obj->get_id();
-                r.type = objectType(obj);
-                r.distance = dist;
+                SensorReading r = make(obj, dist);
                 r.pos = obj->get_pos();
                 if (MovingObject* mov = dynamic_cast<MovingObject*>(obj)){
                     r.speed = mov->get_speed();
