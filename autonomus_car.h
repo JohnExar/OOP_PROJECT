@@ -128,7 +128,7 @@ enum SpeedState {
     HALF_SPEED = 1,
     FULL_SPEED = 2
 };
-struct Sensorreading{
+struct SensorReading{
     int distance = -1;
     position pos = {-1, -1};
     string type = "N/A";
@@ -146,6 +146,22 @@ protected:
     int range;
     double distAccuracy;
     double typeAccuracy;
+
+    string objectType(WorldObject* o) {
+        if(dynamic_cast<MovingCar*>(o))    return "CAR";
+        if(dynamic_cast<MovingBike*>(o))   return "BIKE";
+        if(dynamic_cast<ParkedCar*>(o))    return "PARKED";
+        if(dynamic_cast<TrafficSign*>(o))  return "SIGN";
+        if(dynamic_cast<TrafficLight*>(o)) return "LIGHT";
+        return "UNKNOWN";
+    }
+    SensorReading make(WorldObject* obj, int dist) {
+        SensorReading r;
+        r.distance = dist;
+        r.type = objectType(obj);
+        r.objectId = obj->get_id();
+        return r;
+    }
 public:
     Sensor(const string& id, int range, double distAccuracy, double typeAccuracy)
         :id(id), range(range), distAccuracy(distAccuracy), typeAccuracy(typeAccuracy){}
@@ -156,6 +172,91 @@ public:
     int get_range() const {return range;}
     double distAccuracy() const {return distAccuracy;}
     double typeAccuracy() const {return typeAccuracy;}
+    virtual vector<SensorReading> sense(const vector<WorldObject*>& obj, position carPos, position carDir) = 0;
+};
+
+
+class LidarSensor : public Sensor {
+public:
+    LidarSensor(const string& id) : Sensor(id, 9, 0.99, 0.95) {
+        cout << "[+LIDAR: " << id << "] Lidar sensor ready - Sensing with pew pews!" << endl;
+    }
+    vector<SensorReading> sense(const vector<WorldObject*>& obj, position carPos, position carDir) override {
+        vector<SensorReading> ans;
+        for(int i = 0; i < obj.size(); i++) {
+            position pos = obj[i]->get_pos();
+            int dx = abs(carPos.X-pos.X), dy = abs(carPos.Y-pos.Y);
+            if(dx <= 4 && dy <= 4) {
+                int dist = dx+dy;
+                SensorReading r = make(obj[i], dist);
+                ans.push_back(r);
+            }
+        }
+        return ans;
+    }
+};
+
+class RadarSensor : public Sensor {
+public:
+    RadarSensor(const string& id) : Sensor(id, 12, 0.95, 0.95) {
+        cout << "[+RADAR: " << id << "] Radar sensor ready - I'm a Radio star!" << endl;
+    }
+    vector<SensorReading> sense(const vector<WorldObject*>& obj, position carPos, position carDir) override {
+        vector<SensorReading> ans;
+        for(int i = 0; i < obj.size(); i++) {
+            MovingObject* move = dynamic_cast<MovingObject*>(obj[i]);
+            if(move == NULL) continue;
+            position pos = obj[i]->get_pos();
+            for(int j = 1; j <= range; j++) {
+                if(pos.X == carPos.X+j*carDir.X && pos.Y == carPos.Y+j*carDir.Y) {
+                    SensorReading r = make(move, j);
+                    r.speed = move->get_speed();
+                    r.dir = move->get_dir();
+                    ans.push_back(r);
+                    break;
+                }
+            }
+        }
+        return ans;
+    }
+};
+
+class CameraSensor : public Sensor {
+public:
+    CameraSensor(const string& id)
+    : Sensor(id, 7, 0.87, 0.95){
+    cout << "[+" << id << "] Camera sensor ready - Say cheese!" << endl;
+    }
+    ~CameraSensor() override = default;
+    vector<SensorReading> sense(const vector<WorldObject*> &objects, position carPos, position carDir) override
+    {
+        vector<SensorReading> readings;
+        for (size_t i = 0; i < objects.size(); i++) {
+            WorldObject* obj = objects[i];
+            int dx = obj->get_pos().X - carPos.X;
+            int dy = obj->get_pos().Y - carPos.Y;
+            int forward = dx * carDir.X + dy * carDir.Y;
+            int sideways = abs(dx * carDir.Y - dy * carDir.X);
+            if (forward >= 1 && forward <= range && sideways <= 3) {
+                int dist = abs(dx) + abs(dy);
+                SensorReading r;
+                r.objectId = obj->get_id();
+                r.type = objectType(obj);
+                r.distance = dist;
+                r.pos = obj->get_pos();
+                if (MovingObject* mov = dynamic_cast<MovingObject*>(obj)){
+                    r.speed = mov->get_speed();
+                    r.dir = mov->get_dir();
+                }else if (TrafficLight* tl = dynamic_cast<TrafficLight*>(obj)){
+                    r.trafficLight = tl->get_state();
+                }else if (TrafficSign* ts = dynamic_cast<TrafficSign*>(obj)){
+                    r.signText = ts->get_sign();
+                }
+                readings.push_back(r);
+            }
+        }
+        return readings;
+    }
 };
 
 class NavigationSystem {
