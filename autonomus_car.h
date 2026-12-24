@@ -286,6 +286,17 @@ public:
     }
 };
 
+class SensorFusingEngine {
+public:
+    vector<SensorReading> fuseSensorData(const vector<SensorReading>& rawReadings) const {
+        map<string, vector<SensorReading> grouped;
+        for (size_t i = 0; i < rawReadings.size(); i++) {
+            grouped[rawReadings[i].objectId.push_back(rawReadings[i])];
+        }
+    }
+
+}
+
 class NavigationSystem {
 private:
     vector<position> targets;
