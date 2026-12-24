@@ -4,6 +4,7 @@
 #include <ctime>
 #include <cstdlib>
 #include <cmath>
+#include <map>
 
 using namespace std;
 
@@ -287,15 +288,57 @@ public:
 };
 
 class SensorFusingEngine {
+private:
+    double minConfidence;
 public:
+    SensorFusingEngine(double conf = 40) : minConfidence(conf/100.0) {}
     vector<SensorReading> fuseSensorData(const vector<SensorReading>& rawReadings) const {
-        map<string, vector<SensorReading> grouped;
+        map<string, vector<SensorReading> > grouped;
         for (size_t i = 0; i < rawReadings.size(); i++) {
-            grouped[rawReadings[i].objectId.push_back(rawReadings[i])];
+            grouped[rawReadings[i].objectId].push_back(rawReadings[i]);
         }
+        vector<SensorReading> ans;
+        for(const auto& id : grouped) {
+            const vector<SensorReading>& sr = id.Y;
+            SensorReading fuse;
+            int distance = -1, speed = -1;
+            position pos = {-1, -1}, dir = {-1, -1};
+            string type = sr[0].type, objectId = id.X, signText = "N/A", trafficLight = "N/A";
+            double confidence = 0.0;
+            bool valid = false;
+            for(int i = 0; i < sr.size(); i++) {
+                if(sr[i].confidence < minConfidence && sr[i].type != "BIKE") continue;
+                valid = true;
+                if(distance == -1) distance = sr[i].distance;
+                else if(sr[i].distance != -1 && distance != sr[i].distance && confidence < sr[i].confidence)
+                    distance = sr[i].distance;
+                if(speed == -1) speed = sr[i].speed;
+                else if(sr[i].speed != -1 && speed != sr[i].speed && confidence < sr[i].confidence)
+                    speed = sr[i].speed;
+                if(pos.X == -1) pos = sr[i].pos;
+                else if(sr[i].pos.X != -1 && pos != sr[i].pos && confidence < sr[i].confidence)
+                    pos = sr[i].pos;
+                if(dir == position{-1, -1}) dir = sr[i].dir;
+                else if(sr[i].dir != position{-1, -1} && dir != sr[i].dir && confidence < sr[i].confidence)
+                    dir = sr[i].dir;
+                if(signText == "N/A") signText = sr[i].signText;
+                else if(sr[i].signText != "N/A" && signText != sr[i].signText && confidence < sr[i].confidence)
+                    signText = sr[i].signText;
+                if(trafficLight == "N/A") trafficLight = sr[i].trafficLight;
+                else if(sr[i].trafficLight != "N/A" && trafficLight != sr[i].trafficLight && confidence < sr[i].confidence)
+                    trafficLight = sr[i].trafficLight;
+                confidence = max(confidence, sr[i].confidence);
+            }
+            fuse.distance = distance, fuse.speed = speed, fuse.pos = pos, fuse.dir = dir;
+            fuse.type = type, fuse.objectId = objectId, fuse.signText = signText, fuse.trafficLight = trafficLight;
+            fuse.confidence = confidence;
+            if(valid)
+                ans.push_back(fuse);
+        }
+        return ans;
     }
 
-}
+};
 
 class NavigationSystem {
 private:
