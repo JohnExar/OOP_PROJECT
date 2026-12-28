@@ -5,7 +5,6 @@
 #include <cstdlib>
 #include <cmath>
 #include <map>
-
 using namespace std;
 
 typedef pair<int, int> position;
