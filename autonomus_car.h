@@ -355,7 +355,7 @@ private:
         return forward > 0 && sideways == 0;
     }
 public:
-    NavigationSystem(const vector<position> &targets, int current_id = 0) : targets(targets), current_id(current_id){
+    NavigationSystem(const vector<position> &targets, int current_id = 0, double minConf = 40) : targets(targets), current_id(current_id), fusionEngine(minConf){
         cout << "[+NAV: < id > ] Hello , I 'll be your GPS today" << endl;
     }
     ~NavigationSystem() {
