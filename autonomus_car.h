@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <map>
+
 using namespace std;
 
 typedef pair<int, int> position;
@@ -343,6 +344,16 @@ class NavigationSystem {
 private:
     vector<position> targets;
     int current_id;
+    SensorFusingEngine fusionEngine;
+    vector<SensorReading> fusedData;
+
+    bool isAhead(position carPos, position dir, position objPos) const {
+        int dx = objPos.X - carPos.X;
+        int dy = objPos.Y - carPos.Y;
+        int forward = dx * dir.X + dy * dir.Y;
+        int sideways = dx * dir.Y - dy * dir.X;
+        return forward > 0 && sideways == 0;
+    }
 public:
     NavigationSystem(const vector<position> &targets, int current_id = 0) : targets(targets), current_id(current_id){
         cout << "[+NAV: < id > ] Hello , I 'll be your GPS today" << endl;
@@ -350,23 +361,53 @@ public:
     ~NavigationSystem() {
         cout << "[-NAV: < id > ] You've arrived! Shutting down ..." << endl;
     }
+    void updateSensorData(const vector<SensorReading>& rawReadings) {
+        fusedData = fusionEngine.fuseSensorData(rawReadings);
+    }
+    bool hasArrived() const {
+        return current_id >= (int)targets.size();
+    }
     pair<position, int> makeDecision(position pos, position dir, SpeedState st) {
         pair<position, int> ans;
         ans = {dir, 0};
-        if(current_id < targets.size() && pos == targets[current_id])
+        while (current_id < (int)targets.size() && pos == targets[current_id]) {
             current_id++;
-        if(current_id >= targets.size()) {
-            if(st != STOPPED) ans.Y = -1;
+        }
+        if (current_id >= (int)targets.size()) {
+            if (st != STOPPED) ans.Y = -1;
             return ans;
         }
         int dx = targets[current_id].X-pos.X, dy = targets[current_id].Y-pos.Y;
         int dist = abs(dx)+abs(dy);
+        
         position direction;
         if(dx > 0) direction = {1, 0};
         else if(dx < 0) direction = {-1, 0};
         else if(dy > 0) direction = {0, 1};
         else if(dy < 0) direction = {0, -1};
         ans.X = direction;
+        for (size_t i = 0; i < fusedData.size(); i++) {
+            const SensorReading& obj = fusedData[i];
+            bool ahead = false;
+            if (obj.pos.X != -1 && obj.pos.Y != -1) {
+                ahead = isAhead(pos, direction, obj.pos);
+            } else if (obj.speed >= 0 && direction == dir) {
+                ahead = true;
+            }
+            if (!ahead) continue;
+            if (obj.type == "LIGHT" && (obj.trafficLight == "RED" || obj.trafficLight == "YELLOW") && obj.distance <= 3) {
+                if (st != STOPPED) ans.Y = -1;
+                return ans;
+            }
+            if ((obj.type == "CAR" || obj.type == "BIKE") && obj.distance <= 2) {
+                if (st != STOPPED) ans.Y = -1;
+                return ans;
+            }
+            if (obj.type == "SIGN" && obj.signText == "STOP" && obj.distance <= 2) {
+                if (st != STOPPED) ans.Y = -1;
+                return ans;
+            }
+        }
         if(dist > 5) {
             if(st != FULL_SPEED) ans.Y = 1;
         }
