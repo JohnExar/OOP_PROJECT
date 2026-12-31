@@ -424,14 +424,27 @@ private:
     SpeedState speedState;
     NavigationSystem nav;
     pair<position, int> decision;
+    vector<Sensor*> sensors;
+    vector<SensorReading> rawReadings;
 public:
     SelfDrivingCar(const string &id, position pos, const vector<position> &targets, position dir = {1, 0})
-        : MovingObject(id, '@', pos, STOPPED, dir), nav(targets), decision({dir, 0}), speedState(STOPPED) {}
+        : MovingObject(id, '@', pos, STOPPED, dir), nav(targets), decision({dir, 0}), speedState(STOPPED) {
+        sensors.push_back(new LidarSensor("LIDAR:1"));
+        sensors.push_back(new RadarSensor("RADAR:1"));
+        sensors.push_back(new CameraSensor("CAMERA:1"));
+    }
+
+    ~SelfDrivingCar() override {
+        for(int i = 0; i < sensors.size(); i++)
+            delete sensors[i];
+    }
 
     SpeedState get_speed_state() const{
         return speedState;
     }
-
+    bool hasArrived() const {
+        return nav.hasArrived();
+    }
     void accelerate() {
         if (speedState == STOPPED){
             speedState = HALF_SPEED;
@@ -451,10 +464,16 @@ public:
     void turn(position newDir) {
         dir = newDir;
     }
-    void collectSensors() {
-
+    void collectSensors(const vector<WorldObject*>& obj) {
+        rawReadings.clear();
+        for(int i = 0; i < sensors.size(); i++) {
+            vector<SensorReading> part = sensors[i]->sense(obj, pos, dir);
+            for(int j = 0; j < part.size(); j++)
+                rawReadings.push_back(part[j]);
+        }
     }
     void syncNavigationSystem() {
+        nav.updateSensorData(rawReadings);
         decision = nav.makeDecision(pos, dir, speedState);
     }
     void executeMovement() {
@@ -468,7 +487,6 @@ public:
         pos.Y += dir.Y * speed;
     }
     void update() override {
-        collectSensors();
         syncNavigationSystem();
         executeMovement();
     }
@@ -514,7 +532,9 @@ public:
             delete object[i];
         cout << "Destroyed World" << endl;
     }
-
+    const vector<WorldObject*>& getObjects() const {
+        return object;
+    }
     char print(position p) {
         if(car != NULL && car->get_pos() == p) return car->get_glyph();
         char c = ' ';
